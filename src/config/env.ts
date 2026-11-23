@@ -16,6 +16,13 @@ export const env = {
   DB_PASSWORD: process.env.DB_PASSWORD || 'postgres',
   DB_SSL: process.env.DB_SSL !== undefined ? process.env.DB_SSL === 'true' : undefined,
   DB_LOGGING: process.env.DB_LOGGING === 'true',
+  DB_SSL_REJECT_UNAUTHORIZED: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true',
+  // Development convenience only: fall back to dev.sqlite when Postgres is unreachable.
+  // Always ignored when NODE_ENV=production.
+  ALLOW_SQLITE_FALLBACK:
+    process.env.ALLOW_SQLITE_FALLBACK !== undefined
+      ? process.env.ALLOW_SQLITE_FALLBACK === 'true'
+      : (process.env.NODE_ENV || 'development') === 'development',
   JWT_SECRET: process.env.JWT_SECRET || 'billpro_dev_secret_key_change_in_production',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '1d',
   JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET || 'billpro_dev_refresh_secret_key',

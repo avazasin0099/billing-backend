@@ -26,8 +26,11 @@ const getDatabaseConfig = (): Options => {
     };
   }
 
+  // Set DB_SSL_REJECT_UNAUTHORIZED=true when the provider's CA is trusted (verifies the server
+  // certificate and prevents MITM). Defaults to false because many managed providers
+  // (Railway, Render, Supabase pooler) present certificates Node cannot verify out of the box.
   const sslOptions = shouldUseSsl()
-    ? { ssl: { require: true, rejectUnauthorized: false } }
+    ? { ssl: { require: true, rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED } }
     : {};
 
   if (env.DATABASE_URL) {
@@ -84,7 +87,7 @@ const ensurePostgresDatabaseExists = async (): Promise<boolean> => {
       user: env.DB_USER,
       password: env.DB_PASSWORD,
       database: 'postgres', // default administrative database
-      ssl: shouldUseSsl() ? { rejectUnauthorized: false } : undefined,
+      ssl: shouldUseSsl() ? { rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED } : undefined,
     });
 
     await client.connect();
@@ -116,7 +119,13 @@ export const initSequelize = async (): Promise<Sequelize> => {
       sequelize = pgSequelize;
       return sequelize;
     } catch (err: any) {
-      logger.warn(`PostgreSQL connection failed (${err.message}). Falling back to local SQLite for seamless operation.`);
+      // Never fall back in production: writing bills to a local SQLite file while the real
+      // ledger lives in Postgres silently splits the books across two databases.
+      if (env.NODE_ENV === 'production' || !env.ALLOW_SQLITE_FALLBACK) {
+        logger.error(`PostgreSQL connection failed (${err.message}). Refusing to start without the database.`);
+        throw err;
+      }
+      logger.warn(`PostgreSQL connection failed (${err.message}). Falling back to local SQLite (development only).`);
       sequelize = new Sequelize({
         dialect: 'sqlite',
         storage: path.resolve(process.cwd(), 'dev.sqlite'),

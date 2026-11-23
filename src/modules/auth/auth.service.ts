@@ -270,6 +270,14 @@ export class AuthService {
 
     const tokens = this.generateTokens(matchedUser, shopId);
 
+    // Persist the refresh token like password login does; otherwise /auth/refresh rejects it and
+    // the cashier is thrown out mid-shift when the access token expires.
+    await RefreshToken.create({
+      userId: matchedUser.id,
+      token: tokens.refreshToken,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    });
+
     return {
       user: {
         id: matchedUser.id,

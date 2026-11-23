@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import { initSequelize } from '../config/database';
 import {
   initializeDatabaseModels,
@@ -32,6 +33,9 @@ export const seedDatabase = async () => {
     await sequelize.sync();
 
     const isFresh = process.argv.includes('--fresh');
+    if (isFresh && process.env.NODE_ENV === 'production' && !process.argv.includes('--i-know-this-wipes-production')) {
+      throw new Error('Refusing to run --fresh (DROP ALL TABLES) with NODE_ENV=production.');
+    }
     if (isFresh) {
       logger.info('Fresh flag detected. Dropping and recreating tables...');
       await sequelize.sync({ force: true });
@@ -90,9 +94,22 @@ export const seedDatabase = async () => {
       isPrimary: true,
     });
 
-    // 4. Owner login
-    const passwordHash = await bcrypt.hash('Admin@1234', 10);
-    const pinHash = await bcrypt.hash('1234', 10);
+    // 4. Owner login.
+    // Dev/test keep the well-known demo login. In production the password must come from
+    // SEED_ADMIN_PASSWORD, otherwise a random one is generated and printed ONCE — the public
+    // demo password must never guard a real shop.
+    const isProd = process.env.NODE_ENV === 'production';
+    let adminPassword = process.env.SEED_ADMIN_PASSWORD || (isProd ? '' : 'Admin@1234');
+    if (!adminPassword) {
+      adminPassword = crypto.randomBytes(12).toString('base64url');
+      logger.warn(
+        `SEED_ADMIN_PASSWORD not set — generated owner password for admin@billpro.local: ${adminPassword} (change it after first login)`
+      );
+    }
+    const adminPin = process.env.SEED_ADMIN_PIN || (isProd ? '' : '1234');
+    const passwordHash = await bcrypt.hash(adminPassword, 10);
+    // No PIN in production unless explicitly provided (a guessable default PIN is a backdoor).
+    const pinHash = adminPin ? await bcrypt.hash(adminPin, 10) : null;
     const ownerUser = await User.create({
       businessId: business.id,
       name: 'Administrator',

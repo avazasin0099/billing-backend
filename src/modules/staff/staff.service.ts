@@ -83,12 +83,47 @@ export class StaffService {
       email?: string;
       address?: string;
       gstin?: string;
-      settings?: any;
+      settings?: Record<string, any>;
     }
   ) {
     const shop = await Shop.findByPk(shopId);
     if (!shop) throw AppError.notFound('Shop not found');
-    await shop.update(data);
+
+    // SECURITY: whitelist editable columns. Passing the raw body to update() let a manager
+    // rewrite businessId / stateCode / isActive / code (mass assignment).
+    const updates: Record<string, any> = {};
+    for (const key of ['name', 'phone', 'email', 'address'] as const) {
+      if (data[key] !== undefined) updates[key] = data[key];
+    }
+
+    if (data.gstin !== undefined) {
+      const gstin = String(data.gstin || '').trim().toUpperCase();
+      if (gstin && gstin.slice(0, 2) !== shop.stateCode) {
+        throw AppError.badRequest(
+          `GSTIN state code ${gstin.slice(0, 2)} does not match the shop's state code ${shop.stateCode}`
+        );
+      }
+      updates.gstin = gstin || null;
+    }
+
+    // MERGE settings instead of replacing the JSON blob, so keys the form doesn't send
+    // (businessType, taxInclusiveDefault, ...) are preserved. Only known keys are accepted.
+    if (data.settings) {
+      const allowedSettings = [
+        'thermalPrinterWidth',
+        'enableNegativeStock',
+        'invoicePrefix',
+        'roundOffTotal',
+        'taxInclusiveDefault',
+      ];
+      const merged: Record<string, any> = { ...(shop.settings || {}) };
+      for (const key of allowedSettings) {
+        if (data.settings[key] !== undefined) merged[key] = data.settings[key];
+      }
+      updates.settings = merged;
+    }
+
+    await shop.update(updates);
     return shop;
   }
 }
