@@ -33,6 +33,8 @@ export interface CreateInvoiceItemDto {
   quantity: number;
   unitPrice?: number;
   discountAmount?: number;
+  /** Free-text line detail printed on the bill (model no., IMEI, serial no., …). */
+  description?: string;
 }
 
 export interface CreateInvoicePaymentDto {
@@ -217,6 +219,7 @@ export class BillingService {
           itemName: dbItem.name,
           hsnCode: dbItem.hsnCode,
           unitCode: 'PCS',
+          description: reqItem.description?.trim() || null,
           lineCalc,
         });
 
@@ -317,6 +320,7 @@ export class BillingService {
             igstAmount: calc.igstAmount,
             cessAmount: calc.cessAmount,
             lineTotal: calc.lineTotal,
+            description: line.description,
           },
           { transaction }
         );

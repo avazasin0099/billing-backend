@@ -2,13 +2,15 @@ import { createApp } from './app';
 import { env } from './config/env';
 import { initSequelize } from './config/database';
 import { initializeDatabaseModels } from './database/associations';
+import { ensureSchemaUpgrades } from './database/ensure-schema';
 import { logger } from './config/logger';
 
 const startServer = async () => {
   try {
     logger.info('Initializing Bill Pro backend database...');
-    await initSequelize();
+    const sequelize = await initSequelize();
     initializeDatabaseModels();
+    await ensureSchemaUpgrades(sequelize);
     logger.info('Database initialized.');
 
     const app = createApp();

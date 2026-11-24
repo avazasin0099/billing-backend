@@ -204,6 +204,28 @@ describe('Offline sync', () => {
   });
 });
 
+describe('Invoice line notes (model / IMEI / serial no.)', () => {
+  it('saves a per-line description and returns it on the invoice', async () => {
+    const res = await request(app)
+      .post('/api/v1/invoices')
+      .set(auth(ownerToken))
+      .send({
+        items: [{ itemId, quantity: 1, description: '  IMEI 356938035643809, Model X1  ' }],
+        payments: [{ paymentMethod: 'CASH', amount: 50 }],
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.data.lines[0].description).toBe('IMEI 356938035643809, Model X1');
+  });
+
+  it('rejects a line note longer than 500 characters', async () => {
+    const res = await request(app)
+      .post('/api/v1/invoices')
+      .set(auth(ownerToken))
+      .send({ items: [{ itemId, quantity: 1, description: 'x'.repeat(501) }], payments: [{ paymentMethod: 'CASH', amount: 50 }] });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe('Shop settings', () => {
   it('ignores protected columns and merges (not replaces) the settings JSON', async () => {
     const before = await Shop.findByPk(shopId);

@@ -29,6 +29,8 @@ export const createInvoiceBody = z.object({
         quantity: positiveQty(),
         unitPrice: money().optional(),
         discountAmount: money().optional(),
+        /** Printed under the item on the bill: model no., IMEI, serial no., warranty… */
+        description: optionalText(500),
       })
     )
     .min(1, 'Invoice must contain at least one item')

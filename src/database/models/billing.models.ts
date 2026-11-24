@@ -289,6 +289,8 @@ export class InvoiceLine extends Model {
   declare public cessAmount: number;
   declare public lineTotal: number;
   declare public returnedQuantity: number;
+  /** Free-text line detail printed on the bill: model no., IMEI, serial no., warranty, size… */
+  declare public description?: string | null;
 }
 
 export const initInvoiceLineModel = () => {
@@ -362,6 +364,10 @@ export const initInvoiceLineModel = () => {
       returnedQuantity: {
         type: DataTypes.DECIMAL(14, 4),
         defaultValue: 0,
+      },
+      description: {
+        type: DataTypes.TEXT,
+        allowNull: true,
       },
     },
     {
