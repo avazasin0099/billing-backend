@@ -561,7 +561,8 @@ export class BillingService {
         where: { id: invoiceId, shopId },
         include: [{ model: InvoiceLine, as: 'lines' }],
         transaction,
-        lock: transaction.LOCK.UPDATE,
+        // Lock only the invoice row: Postgres rejects FOR UPDATE on the nullable side of an outer join.
+        lock: { level: transaction.LOCK.UPDATE, of: Invoice },
       });
 
       if (!invoice) throw AppError.notFound('Original invoice not found');

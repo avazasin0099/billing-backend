@@ -1,4 +1,5 @@
 import { Op } from 'sequelize';
+import { getSequelize } from '../../config/database';
 import {
   Customer,
   Supplier,
@@ -39,10 +40,11 @@ export class PartiesService {
     const where: any = { shopId, isActive: true };
     if (query.search && query.search.trim()) {
       const term = `%${query.search.trim()}%`;
+      const likeOp = getSequelize().getDialect() === 'postgres' ? Op.iLike : Op.like;
       where[Op.or] = [
-        { name: { [Op.iLike ? Op.iLike : Op.like]: term } },
-        { phone: { [Op.iLike ? Op.iLike : Op.like]: term } },
-        { gstin: { [Op.iLike ? Op.iLike : Op.like]: term } },
+        { name: { [likeOp]: term } },
+        { phone: { [likeOp]: term } },
+        { gstin: { [likeOp]: term } },
       ];
     }
 
@@ -154,11 +156,12 @@ export class PartiesService {
     const where: any = { shopId, isActive: true };
     if (query.search && query.search.trim()) {
       const term = `%${query.search.trim()}%`;
+      const likeOp = getSequelize().getDialect() === 'postgres' ? Op.iLike : Op.like;
       where[Op.or] = [
-        { name: { [Op.iLike ? Op.iLike : Op.like]: term } },
-        { companyName: { [Op.iLike ? Op.iLike : Op.like]: term } },
-        { phone: { [Op.iLike ? Op.iLike : Op.like]: term } },
-        { gstin: { [Op.iLike ? Op.iLike : Op.like]: term } },
+        { name: { [likeOp]: term } },
+        { companyName: { [likeOp]: term } },
+        { phone: { [likeOp]: term } },
+        { gstin: { [likeOp]: term } },
       ];
     }
 

@@ -9,6 +9,12 @@ import { logger } from '../config/logger';
 const ADDITIVE_COLUMNS: Array<{ table: string; column: string; definition: any }> = [
   // Per-line bill detail: model no., IMEI, serial no., warranty, etc.
   { table: 'invoice_lines', column: 'description', definition: { type: DataTypes.TEXT, allowNull: true } },
+  // Sales returns track how much of each line has already been returned.
+  {
+    table: 'invoice_lines',
+    column: 'returned_quantity',
+    definition: { type: DataTypes.DECIMAL(14, 4), allowNull: true, defaultValue: 0 },
+  },
 ];
 
 export async function ensureSchemaUpgrades(sequelize: Sequelize): Promise<void> {

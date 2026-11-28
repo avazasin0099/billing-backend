@@ -165,6 +165,9 @@ export const initializeDatabaseModels = () => {
   Invoice.hasMany(Payment, { foreignKey: 'invoiceId', as: 'payments' });
   Payment.belongsTo(Invoice, { foreignKey: 'invoiceId', as: 'invoice' });
 
+  Customer.hasMany(Payment, { foreignKey: 'customerId', as: 'payments' });
+  Payment.belongsTo(Customer, { foreignKey: 'customerId', as: 'customer' });
+
   Customer.hasMany(CustomerLedgerEntry, { foreignKey: 'customerId', as: 'ledgerEntries' });
   CustomerLedgerEntry.belongsTo(Customer, { foreignKey: 'customerId', as: 'customer' });
 

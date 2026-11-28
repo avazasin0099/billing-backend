@@ -24,6 +24,7 @@ export class ReportsService {
     const invoices = await Invoice.findAll({
       where,
       include: [
+        { model: Customer, as: 'customer', attributes: ['id', 'name', 'phone', 'gstin'] },
         { model: InvoiceTaxSummary, as: 'taxSummaries' },
         { model: Payment, as: 'payments' },
       ],

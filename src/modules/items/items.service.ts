@@ -1,4 +1,5 @@
 import { Op } from 'sequelize';
+import { getSequelize } from '../../config/database';
 import { Item, TaxCategory, Unit, StockMovement, StockLocation } from '../../database/associations';
 import { AppError } from '../../shared/errors/app-error';
 import { MovementType } from '../../shared/constants';
@@ -15,7 +16,7 @@ export class ItemsService {
     }
   ) {
     const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+    const limit = Math.min(1000, Math.max(1, Number(query.limit) || 20));
     const offset = (page - 1) * limit;
 
     const where: any = { shopId };
@@ -30,11 +31,12 @@ export class ItemsService {
 
     if (query.search && query.search.trim()) {
       const term = `%${query.search.trim()}%`;
+      const likeOp = getSequelize().getDialect() === 'postgres' ? Op.iLike : Op.like;
       where[Op.or] = [
-        { name: { [Op.iLike ? Op.iLike : Op.like]: term } },
-        { sku: { [Op.iLike ? Op.iLike : Op.like]: term } },
-        { barcode: { [Op.iLike ? Op.iLike : Op.like]: term } },
-        { hsnCode: { [Op.iLike ? Op.iLike : Op.like]: term } },
+        { name: { [likeOp]: term } },
+        { sku: { [likeOp]: term } },
+        { barcode: { [likeOp]: term } },
+        { hsnCode: { [likeOp]: term } },
       ];
     }
 

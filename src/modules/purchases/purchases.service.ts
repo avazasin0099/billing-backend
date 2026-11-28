@@ -300,7 +300,25 @@ export class PurchasesService {
     });
 
     if (!purchase) throw AppError.notFound('Purchase record not found');
-    return purchase;
+
+    // The payment method is not stored on the purchase itself — recover it from the cash/bank
+    // book entry so the edit form can show how it was actually paid.
+    let paymentMethod: string | undefined;
+    const cashEntry = await CashBookEntry.findOne({
+      where: { shopId, referenceType: 'SUPPLIER_PAYMENT', referenceId: purchase.id },
+      attributes: ['id'],
+    });
+    if (cashEntry) {
+      paymentMethod = PaymentMethod.CASH;
+    } else {
+      const bankEntry = await BankBookEntry.findOne({
+        where: { shopId, referenceType: 'SUPPLIER_PAYMENT', referenceId: purchase.id },
+        attributes: ['paymentMethod'],
+      });
+      paymentMethod = (bankEntry as any)?.paymentMethod || undefined;
+    }
+
+    return { ...purchase.toJSON(), paymentMethod };
   }
 
   public static async updatePurchase(
@@ -326,7 +344,8 @@ export class PurchasesService {
         where: { id: purchaseId, shopId },
         include: [{ model: PurchaseLine, as: 'lines' }],
         transaction,
-        lock: transaction.LOCK.UPDATE,
+        // Lock only the purchase row: Postgres rejects FOR UPDATE on the nullable side of an outer join.
+        lock: { level: transaction.LOCK.UPDATE, of: Purchase },
       });
 
       if (!purchase) throw AppError.notFound('Purchase record not found');
@@ -630,7 +649,8 @@ export class PurchasesService {
         where: { id: purchaseId, shopId },
         include: [{ model: PurchaseLine, as: 'lines' }],
         transaction,
-        lock: transaction.LOCK.UPDATE,
+        // Lock only the purchase row: Postgres rejects FOR UPDATE on the nullable side of an outer join.
+        lock: { level: transaction.LOCK.UPDATE, of: Purchase },
       });
 
       if (!purchase) throw AppError.notFound('Purchase record not found');
