@@ -115,6 +115,9 @@ export class StaffService {
         'invoicePrefix',
         'roundOffTotal',
         'taxInclusiveDefault',
+        'invoiceTagline',
+        'invoiceTerms',
+        'invoiceLogo',
       ];
       const merged: Record<string, any> = { ...(shop.settings || {}) };
       for (const key of allowedSettings) {

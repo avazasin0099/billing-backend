@@ -34,6 +34,19 @@ export const updateSettingsSchema = z.object({
           .optional(),
         roundOffTotal: z.boolean().optional(),
         taxInclusiveDefault: z.boolean().optional(),
+        // Printed on the A4 invoice.
+        invoiceTagline: z.string().trim().max(120).optional(),
+        invoiceTerms: z.string().trim().max(1500).optional(),
+        // Shop logo as a small, client-resized image data URL ('' removes it).
+        invoiceLogo: z
+          .union([
+            z
+              .string()
+              .max(400_000, 'Logo image is too large')
+              .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, 'Logo must be a PNG, JPEG or WebP image'),
+            z.literal(''),
+          ])
+          .optional(),
       })
       .optional(),
   }),
