@@ -195,7 +195,8 @@ export class AuthService {
     // Find active shop
     const membership = await UserShopMembership.findOne({
       where: { userId: user.id, isActive: true },
-      include: [{ model: Shop, as: 'shop' }],
+      // Not the bill images: they are large and sign-in does not return them.
+      include: [{ model: Shop, as: 'shop', attributes: { exclude: ['invoiceImages'] } }],
     });
 
     let shop: Shop | null = null;

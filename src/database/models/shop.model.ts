@@ -14,6 +14,8 @@ export class Shop extends Model {
   declare public gstin?: string;
   declare public isActive: boolean;
   declare public settings?: any;
+  /** Bill images (logo, stamp, signature) as data URLs. Not loaded unless asked for (see defaultScope). */
+  declare public invoiceImages?: Record<string, string> | null;
   declare public readonly createdAt: Date;
   declare public readonly updatedAt: Date;
 }
@@ -78,12 +80,20 @@ export const initShopModel = () => {
           roundOffTotal: true,
         },
       },
+      // Kept out of `settings` (and out of default queries): images are large, and the shop row
+      // is read on every request, sale and sign-in.
+      invoiceImages: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
     },
     {
       sequelize: getSequelize(),
       tableName: 'shops',
       underscored: true,
       timestamps: true,
+      // Load the images only where they are needed: Shop.unscoped() in the settings endpoints.
+      defaultScope: { attributes: { exclude: ['invoiceImages'] } },
     }
   );
   return Shop;

@@ -11,6 +11,7 @@ import { createApp } from '../../src/app';
 import { initSequelize } from '../../src/config/database';
 import { initializeDatabaseModels, Invoice, Shop, SyncEvent } from '../../src/database/associations';
 import { seedDatabase } from '../../src/database/seed';
+import { moveShopImagesOutOfSettings } from '../../src/database/ensure-schema';
 
 let app: any;
 let ownerToken: string;
@@ -249,5 +250,100 @@ describe('Shop settings', () => {
     expect(after!.settings.invoicePrefix).toBe('BILL');
     expect(after!.settings.taxInclusiveDefault).toBe(before!.settings.taxInclusiveDefault); // preserved
     expect(after!.settings.businessType).toBeUndefined(); // unknown key not accepted
+  });
+
+  it('saves and removes the invoice stamp and signature images', async () => {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    let res = await request(app)
+      .patch('/api/v1/staff/settings')
+      .set(auth(ownerToken))
+      .send({ settings: { invoiceStamp: png, invoiceSignature: png } });
+    expect(res.status).toBe(200);
+    expect(res.body.data.settings.invoiceStamp).toBe(png); // returned inside settings
+    let shop = await Shop.unscoped().findByPk(shopId);
+    expect(shop!.invoiceImages!.invoiceStamp).toBe(png); // stored in their own column
+    expect(shop!.invoiceImages!.invoiceSignature).toBe(png);
+    expect(shop!.settings.invoiceStamp).toBeUndefined(); // not in the settings JSON
+
+    res = await request(app)
+      .patch('/api/v1/staff/settings')
+      .set(auth(ownerToken))
+      .send({ settings: { invoiceSignature: '' } });
+    expect(res.status).toBe(200);
+    shop = await Shop.unscoped().findByPk(shopId);
+    expect(shop!.invoiceImages!.invoiceSignature).toBeUndefined();
+    expect(shop!.invoiceImages!.invoiceStamp).toBe(png); // untouched key kept
+
+    // GET returns them inside settings; default shop queries (login, billing) do not load them.
+    const get = await request(app).get('/api/v1/staff/settings').set(auth(ownerToken));
+    expect(get.body.data.settings.invoiceStamp).toBe(png);
+    expect((await Shop.findByPk(shopId))!.invoiceImages).toBeUndefined();
+    const login = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ identifier: 'admin@billpro.local', password: 'Admin@1234' });
+    expect(login.body.data.shop.settings.invoiceStamp).toBeUndefined();
+    // ...but sign-in tells which images exist, and which version, so a device can tell if
+    // its cached copy is still current.
+    expect(login.body.data.shop.settings.invoiceImageVersions.invoiceStamp).toMatch(/^[0-9a-f]{12}$/);
+    expect(login.body.data.shop.settings.invoiceImageVersions.invoiceSignature).toBeUndefined();
+  });
+
+  it('lets only the owner change the stamp or signature', async () => {
+    const png2 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const added = await request(app)
+      .post('/api/v1/staff')
+      .set(auth(ownerToken))
+      .send({ name: 'Floor Manager', email: 'manager1@test.local', password: 'Manager@1', role: 'MANAGER' });
+    expect([200, 201]).toContain(added.status);
+    const mgr = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ identifier: 'manager1@test.local', password: 'Manager@1' });
+    expect(mgr.status).toBe(200);
+    const mgrAuth = { Authorization: `Bearer ${mgr.body.data.tokens.accessToken}`, 'X-Shop-Id': shopId };
+    const current = (await request(app).get('/api/v1/staff/settings').set(auth(ownerToken))).body.data.settings;
+
+    const forged = await request(app)
+      .patch('/api/v1/staff/settings')
+      .set(mgrAuth)
+      .send({ settings: { invoiceSignature: png2 } });
+    expect(forged.status).toBe(403);
+
+    // The settings form sends the images back unchanged: that is allowed.
+    const same = await request(app)
+      .patch('/api/v1/staff/settings')
+      .set(mgrAuth)
+      .send({ settings: { invoiceTagline: 'By manager', invoiceStamp: current.invoiceStamp ?? '', invoiceSignature: current.invoiceSignature ?? '' } });
+    expect(same.status).toBe(200);
+    expect(same.body.data.settings.invoiceTagline).toBe('By manager');
+  });
+
+  it('moves a logo kept in the old settings JSON into its own column', async () => {
+    const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const shop = await Shop.unscoped().findByPk(shopId);
+    await shop!.update({ settings: { ...shop!.settings, invoiceLogo: logo }, invoiceImages: { ...(shop!.invoiceImages || {}), invoiceLogo: undefined } });
+    await moveShopImagesOutOfSettings();
+    const after = await Shop.unscoped().findByPk(shopId);
+    expect(after!.settings.invoiceLogo).toBeUndefined();
+    expect(after!.invoiceImages!.invoiceLogo).toBe(logo);
+    await moveShopImagesOutOfSettings(); // idempotent
+    expect((await Shop.unscoped().findByPk(shopId))!.invoiceImages!.invoiceLogo).toBe(logo);
+  });
+
+  it('rejects a data URL with padding in the middle', async () => {
+    const res = await request(app)
+      .patch('/api/v1/staff/settings')
+      .set(auth(ownerToken))
+      .send({ settings: { invoiceStamp: 'data:image/png;base64,====AAAA' } });
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects a stamp or signature that is not an image data URL', async () => {
+    for (const key of ['invoiceStamp', 'invoiceSignature']) {
+      const res = await request(app)
+        .patch('/api/v1/staff/settings')
+        .set(auth(ownerToken))
+        .send({ settings: { [key]: 'https://example.com/sign.png' } });
+      expect(res.status).toBe(400);
+    }
   });
 });

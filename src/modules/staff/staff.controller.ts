@@ -43,7 +43,7 @@ export class StaffController {
     try {
       const shopId = req.shopId;
       if (!shopId) throw AppError.badRequest('Shop context required');
-      const updated = await StaffService.updateSettings(shopId, req.body);
+      const updated = await StaffService.updateSettings(shopId, req.body, req.user?.role);
       return sendSuccess(res, updated, 'Settings saved successfully');
     } catch (error) {
       next(error);

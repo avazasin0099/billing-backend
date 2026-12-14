@@ -54,13 +54,13 @@ export const authenticate = async (req: Request, _res: Response, next: NextFunct
       if (membership) {
         activeShopId = membership.shopId;
       } else {
-        const firstShop = await Shop.findOne({ where: { businessId: user.businessId } });
+        const firstShop = await Shop.findOne({ where: { businessId: user.businessId }, attributes: ['id'] });
         activeShopId = firstShop?.id;
       }
     } else {
       // SECURITY: a client-supplied shop (header/token) must be one this user may actually use.
       // Without this check, setting X-Shop-Id to any UUID grants cross-tenant access.
-      const targetShop = await Shop.findByPk(activeShopId);
+      const targetShop = await Shop.findByPk(activeShopId, { attributes: ['id', 'businessId'] });
       if (!targetShop || targetShop.businessId !== user.businessId) {
         return next(AppError.forbidden('You do not have access to this shop'));
       }

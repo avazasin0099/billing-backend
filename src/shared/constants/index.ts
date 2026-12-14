@@ -1,3 +1,5 @@
+import { createHash } from 'crypto';
+
 export enum UserRole {
   OWNER = 'OWNER',
   MANAGER = 'MANAGER',
@@ -102,3 +104,22 @@ export const INDIAN_STATES: Record<string, string> = {
   '37': 'Andhra Pradesh (New)',
   '38': 'Ladakh'
 };
+
+/** Bill images stored per shop (in shops.invoice_images, not in the settings JSON). */
+export const SHOP_IMAGE_KEYS = ['invoiceLogo', 'invoiceStamp', 'invoiceSignature'] as const;
+/** Images only the owner may change: they authenticate the shop's tax invoices. */
+export const OWNER_ONLY_SHOP_IMAGE_KEYS: readonly string[] = ['invoiceStamp', 'invoiceSignature'];
+
+/**
+ * Short fingerprint of each bill image, kept in settings.invoiceImageVersions. Sign-in responses
+ * carry settings but not the (large) images, so a device can tell whether the images it has
+ * cached are still the shop's current ones.
+ */
+export function shopImageVersions(images: Record<string, string> | null | undefined): Record<string, string> {
+  const versions: Record<string, string> = {};
+  for (const key of SHOP_IMAGE_KEYS) {
+    const value = images?.[key];
+    if (value) versions[key] = createHash('sha1').update(value).digest('hex').slice(0, 12);
+  }
+  return versions;
+}

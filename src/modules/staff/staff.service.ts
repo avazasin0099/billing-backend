@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { User, Shop, UserShopMembership } from '../../database/associations';
 import { AppError } from '../../shared/errors/app-error';
-import { UserRole } from '../../shared/constants';
+import { UserRole, SHOP_IMAGE_KEYS, OWNER_ONLY_SHOP_IMAGE_KEYS, shopImageVersions } from '../../shared/constants';
 
 export class StaffService {
   public static async listStaff(businessId: string, shopId: string) {
@@ -69,10 +69,19 @@ export class StaffService {
     };
   }
 
+  /**
+   * The shop as the settings screen and printed bills see it: the bill images (stored in their
+   * own column) are returned inside `settings`, next to the other invoice settings.
+   */
+  private static withImages(shop: Shop) {
+    const { invoiceImages, ...rest } = shop.toJSON() as Record<string, any>;
+    return { ...rest, settings: { ...(rest.settings || {}), ...(invoiceImages || {}) } };
+  }
+
   public static async getSettings(shopId: string) {
-    const shop = await Shop.findByPk(shopId);
+    const shop = await Shop.unscoped().findByPk(shopId);
     if (!shop) throw AppError.notFound('Shop not found');
-    return shop;
+    return StaffService.withImages(shop);
   }
 
   public static async updateSettings(
@@ -84,9 +93,10 @@ export class StaffService {
       address?: string;
       gstin?: string;
       settings?: Record<string, any>;
-    }
+    },
+    role?: UserRole | string
   ) {
-    const shop = await Shop.findByPk(shopId);
+    const shop = await Shop.unscoped().findByPk(shopId);
     if (!shop) throw AppError.notFound('Shop not found');
 
     // SECURITY: whitelist editable columns. Passing the raw body to update() let a manager
@@ -117,16 +127,43 @@ export class StaffService {
         'taxInclusiveDefault',
         'invoiceTagline',
         'invoiceTerms',
-        'invoiceLogo',
       ];
       const merged: Record<string, any> = { ...(shop.settings || {}) };
       for (const key of allowedSettings) {
         if (data.settings[key] !== undefined) merged[key] = data.settings[key];
       }
+      for (const key of SHOP_IMAGE_KEYS) delete merged[key]; // images live in invoiceImages
       updates.settings = merged;
+
+      // Bill images go to their own column. The stamp and signature authenticate the shop's
+      // tax invoices, so only the owner may change them (others may send them back unchanged,
+      // as the settings form does).
+      const images: Record<string, string> = { ...(shop.invoiceImages || {}) };
+      let imagesChanged = false;
+      // An image still inside settings (from before invoiceImages existed) moves across.
+      for (const key of SHOP_IMAGE_KEYS) {
+        if (shop.settings?.[key] && !images[key]) {
+          images[key] = shop.settings[key];
+          imagesChanged = true;
+        }
+      }
+      for (const key of SHOP_IMAGE_KEYS) {
+        const value = data.settings[key];
+        if (value === undefined || value === (images[key] || '')) continue;
+        if (OWNER_ONLY_SHOP_IMAGE_KEYS.includes(key) && role !== UserRole.OWNER) {
+          throw AppError.forbidden('Only the shop owner can change the stamp or signature');
+        }
+        if (value) images[key] = value;
+        else delete images[key];
+        imagesChanged = true;
+      }
+      if (imagesChanged) {
+        updates.invoiceImages = images;
+        merged.invoiceImageVersions = shopImageVersions(images);
+      }
     }
 
     await shop.update(updates);
-    return shop;
+    return StaffService.withImages(shop);
   }
 }
