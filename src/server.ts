@@ -7,7 +7,7 @@ import { logger } from './config/logger';
 
 const startServer = async () => {
   try {
-    logger.info('Initializing Bill Pro backend database...');
+    logger.info('Initializing Hisabrakshak backend database...');
     const sequelize = await initSequelize();
     initializeDatabaseModels();
     await ensureSchemaUpgrades(sequelize);
@@ -16,7 +16,7 @@ const startServer = async () => {
     const app = createApp();
 
     const server = app.listen(env.PORT, env.HOST, () => {
-      logger.info(`Bill Pro API server is running on http://${env.HOST}:${env.PORT}`);
+      logger.info(`Hisabrakshak API server is running on http://${env.HOST}:${env.PORT}`);
       logger.info(`  - Local:   http://localhost:${env.PORT}/api/v1`);
       logger.info(`  - Network: http://0.0.0.0:${env.PORT}/api/v1`);
       logger.info(`  - Swagger: http://localhost:${env.PORT}/api/docs`);

@@ -32,7 +32,7 @@ export const createApp = (): Express => {
   const swaggerDocument = {
     openapi: '3.0.0',
     info: {
-      title: 'Bill Pro API',
+      title: 'Hisabrakshak API',
       version: '1.0.0',
       description: 'Production Billing, Inventory, and GST API for Indian Retail Businesses',
     },
