@@ -13,6 +13,7 @@ import {
 } from '../../database/associations';
 import { UserRole } from '../../shared/constants';
 import { CategoriesService } from '../categories/categories.service';
+import { ownerNameOf } from '../../shared/utilities/owner-name';
 
 export class AuthService {
   private static generateTokens(user: User, shopId: string) {
@@ -170,6 +171,7 @@ export class AuthService {
         phone: shop.phone,
         email: shop.email,
         address: shop.address,
+        ownerName: user.name,
         settings: shop.settings,
       },
       tokens,
@@ -239,6 +241,7 @@ export class AuthService {
         phone: shop.phone,
         email: shop.email,
         address: shop.address,
+        ownerName: await ownerNameOf(shop.businessId),
         settings: shop.settings,
       },
       tokens,
@@ -302,6 +305,7 @@ export class AuthService {
         phone: shop.phone,
         email: shop.email,
         address: shop.address,
+        ownerName: await ownerNameOf(shop.businessId),
         settings: shop.settings,
       },
       tokens,

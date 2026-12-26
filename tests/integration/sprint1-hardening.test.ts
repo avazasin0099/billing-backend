@@ -54,6 +54,23 @@ beforeAll(async () => {
   cashierRefresh = pin.body.data.tokens.refreshToken;
 });
 
+describe('Shop stamp owner name', () => {
+  it("returns the owner's name with the shop on sign-in, PIN sign-in and settings", async () => {
+    const login = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ identifier: 'admin@billpro.local', password: 'Admin@1234' });
+    expect(login.body.data.shop.ownerName).toBe('Administrator');
+
+    // A cashier's PIN sign-in still gets the OWNER's name (the stamp is the shop's, not the cashier's).
+    const pin = await request(app).post('/api/v1/auth/pin-login').send({ pin: '5678', shopId });
+    expect(pin.body.data.shop.ownerName).toBe('Administrator');
+
+    const settings = await request(app).get('/api/v1/staff/settings').set(auth(cashierToken));
+    expect(settings.status).toBe(200);
+    expect(settings.body.data.ownerName).toBe('Administrator');
+  });
+});
+
 describe('Auth', () => {
   it('PIN-login refresh token can be used to refresh the session', async () => {
     const res = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: cashierRefresh });

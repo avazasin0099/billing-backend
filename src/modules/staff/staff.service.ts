@@ -1,3 +1,4 @@
+import { ownerNameOf } from '../../shared/utilities/owner-name';
 import bcrypt from 'bcryptjs';
 import { User, Shop, UserShopMembership } from '../../database/associations';
 import { AppError } from '../../shared/errors/app-error';
@@ -73,15 +74,17 @@ export class StaffService {
    * The shop as the settings screen and printed bills see it: the bill images (stored in their
    * own column) are returned inside `settings`, next to the other invoice settings.
    */
-  private static withImages(shop: Shop) {
+  private static async withImages(shop: Shop) {
     const { invoiceImages, ...rest } = shop.toJSON() as Record<string, any>;
-    return { ...rest, settings: { ...(rest.settings || {}), ...(invoiceImages || {}) } };
+    // The owner's name goes on the automatic shop stamp printed on bills.
+    const ownerName = await ownerNameOf(rest.businessId);
+    return { ...rest, ownerName, settings: { ...(rest.settings || {}), ...(invoiceImages || {}) } };
   }
 
   public static async getSettings(shopId: string) {
     const shop = await Shop.unscoped().findByPk(shopId);
     if (!shop) throw AppError.notFound('Shop not found');
-    return StaffService.withImages(shop);
+    return await StaffService.withImages(shop);
   }
 
   public static async updateSettings(
@@ -164,6 +167,6 @@ export class StaffService {
     }
 
     await shop.update(updates);
-    return StaffService.withImages(shop);
+    return await StaffService.withImages(shop);
   }
 }
